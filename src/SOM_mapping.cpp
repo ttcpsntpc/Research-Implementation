@@ -123,7 +123,7 @@ glm::vec3 getTriangleProjectionPoint(glm::vec3 a, glm::vec3 b, glm::vec3 o, glm:
 
 // 用來判斷和BMU一起構成三角形的其他兩點超出該面邊界後是否仍在神經網路裡面，在裡面就順便改成對應的索引
 // offset對邊界index取得的texcoord做修正，目前六面體有點麻煩先跳過
-bool isNodeIndexValid(SomData som_data, glm::ivec3 &A, glm::vec3 offset) {
+bool isNodeIndexValid(SomData som_data, glm::ivec3 &A, glm::vec3 &offset) {
     if(A.x < 0 || A.x > som_data.resolution[0] - 1 || A.y < 0 || A.y > som_data.resolution[1] - 1) { // x or y axis out of bound
         if(som_data.lattice_type == SQUARE) {
             return false;
@@ -259,7 +259,7 @@ glm::vec2 SOMMapping(glm::vec3 voxel, SomData &som_data) {
     double min_distance = numeric_limits<double>::max();
     glm::vec2 texcoord;
     for(int i = 0; i < 4; i++) {
-        glm::vec3 A_tex_offset, B_tex_offset; // 對邊界index取得的texcoord做修正
+        glm::vec3 A_tex_offset = {}, B_tex_offset = {}; // 對邊界index取得的texcoord做修正
         // 三角形頂點index
         glm::ivec3 A = BMU + offset[i];
         glm::ivec3 B = BMU + offset[i + 1];
