@@ -158,79 +158,82 @@ bool isNodeIndexValid(SomData som_data, glm::ivec3 &A, glm::vec3 &offset) {
                 offset.y += 1;
             }
         } 
-        else if(som_data.lattice_type == CUBE) { // 六面體邊有點複雜先不做offset修正
-            int w = som_data.resolution[0];
-            int h = som_data.resolution[1];
-            glm::ivec3 old_A = A;
-            if(old_A.x < 0) {
-                static int face[] = {4, 4, 0, 0, 0, 0};
-                A.z = face[old_A.z];
-                if(old_A.z == 0 || old_A.z == 4)
-                    A.x = 1;
-                else if(old_A.z == 1 || old_A.z == 5)
-                    A.x = w - 2;
-                else if(old_A.z == 2) {
-                    A.x = old_A.y;
-                    A.y = 1;
-                } else if(old_A.z == 3) {
-                    A.x = old_A.y;
-                    A.y = h - 2;
-                }
-            }
-            else if (old_A.x > w - 1) {
-                static int face[] = {5, 5, 1, 1, 1, 1};
-                A.z = face[old_A.z];
+        else if(som_data.lattice_type == CUBE) { 
+            return false;
+            // 六面體因為相鄰面方向不一，跨過邊界的三角形先跳過
+            // 沒設定好可能產生ex: BMU texcoord:(0, 1)，相鄰點 texcoord:(1, 0)，但內插變成(0.5, 0.5)
+            // int w = som_data.resolution[0];
+            // int h = som_data.resolution[1];
+            // glm::ivec3 old_A = A;
+            // if(old_A.x < 0) {
+            //     static int face[] = {4, 4, 0, 0, 0, 0};
+            //     A.z = face[old_A.z];
+            //     if(old_A.z == 0 || old_A.z == 4)
+            //         A.x = 1;
+            //     else if(old_A.z == 1 || old_A.z == 5)
+            //         A.x = w - 2;
+            //     else if(old_A.z == 2) {
+            //         A.x = old_A.y;
+            //         A.y = 1;
+            //     } else if(old_A.z == 3) {
+            //         A.x = old_A.y;
+            //         A.y = h - 2;
+            //     }
+            // }
+            // else if (old_A.x > w - 1) {
+            //     static int face[] = {5, 5, 1, 1, 1, 1};
+            //     A.z = face[old_A.z];
 
-                if (old_A.z == 0 || old_A.z == 4) {
-                    A.x = 1;
-                    A.y = old_A.y;
-                } else if (old_A.z == 1 || old_A.z == 5) {
-                    A.x = w - 2;
-                    A.y = old_A.y;
-                } else if (old_A.z == 2) {
-                    A.x = old_A.y;
-                    A.y = 1;
-                } else if (old_A.z == 3) {
-                    A.x = old_A.y;
-                    A.y = h - 2;
-                }
-            }
-            else if (old_A.y < 0) {
-                static int face[] = {2, 2, 4, 4, 2, 2};
-                A.z = face[old_A.z];
+            //     if (old_A.z == 0 || old_A.z == 4) {
+            //         A.x = 1;
+            //         A.y = old_A.y;
+            //     } else if (old_A.z == 1 || old_A.z == 5) {
+            //         A.x = w - 2;
+            //         A.y = old_A.y;
+            //     } else if (old_A.z == 2) {
+            //         A.x = old_A.y;
+            //         A.y = 1;
+            //     } else if (old_A.z == 3) {
+            //         A.x = old_A.y;
+            //         A.y = h - 2;
+            //     }
+            // }
+            // else if (old_A.y < 0) {
+            //     static int face[] = {2, 2, 4, 4, 2, 2};
+            //     A.z = face[old_A.z];
 
-                if (old_A.z == 0) {
-                    A.x = 1;
-                    A.y = old_A.x;
-                } else if (old_A.z == 1) {
-                    A.x = w - 2;
-                    A.y = old_A.x;
-                } else if (old_A.z == 2 || old_A.z == 4) {
-                    A.x = old_A.x;
-                    A.y = 1;
-                } else if (old_A.z == 3 || old_A.z == 5) {
-                    A.x = old_A.x;
-                    A.y = h - 2;
-                }
-            }
-            else if (old_A.y > h - 1) {
-                static int face[] = {3, 3, 5, 5, 3, 3};
-                A.z = face[old_A.z];
+            //     if (old_A.z == 0) {
+            //         A.x = 1;
+            //         A.y = old_A.x;
+            //     } else if (old_A.z == 1) {
+            //         A.x = w - 2;
+            //         A.y = old_A.x;
+            //     } else if (old_A.z == 2 || old_A.z == 4) {
+            //         A.x = old_A.x;
+            //         A.y = 1;
+            //     } else if (old_A.z == 3 || old_A.z == 5) {
+            //         A.x = old_A.x;
+            //         A.y = h - 2;
+            //     }
+            // }
+            // else if (old_A.y > h - 1) {
+            //     static int face[] = {3, 3, 5, 5, 3, 3};
+            //     A.z = face[old_A.z];
 
-                if (old_A.z == 0) {
-                    A.x = 1;
-                    A.y = old_A.x;
-                } else if (old_A.z == 1) {
-                    A.x = w - 2;
-                    A.y = old_A.x;
-                } else if (old_A.z == 2 || old_A.z == 4) {
-                    A.x = old_A.x;
-                    A.y = 1;
-                } else if (old_A.z == 3 || old_A.z == 5) {
-                    A.x = old_A.x;
-                    A.y = h - 2;
-                }
-            }
+            //     if (old_A.z == 0) {
+            //         A.x = 1;
+            //         A.y = old_A.x;
+            //     } else if (old_A.z == 1) {
+            //         A.x = w - 2;
+            //         A.y = old_A.x;
+            //     } else if (old_A.z == 2 || old_A.z == 4) {
+            //         A.x = old_A.x;
+            //         A.y = 1;
+            //     } else if (old_A.z == 3 || old_A.z == 5) {
+            //         A.x = old_A.x;
+            //         A.y = h - 2;
+            //     }
+            // }
             // face->face(i, j)
             // if x < 0
             // 0->4(1, y) 1->4(w-2, y)

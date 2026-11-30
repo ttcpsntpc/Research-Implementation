@@ -960,7 +960,7 @@ vector<Vertex_c> getColorModelVertices(LayerVoxels &layer_voxels, VolumeData &df
     VolumeData color_data = df_data; // 複製一份來存顏色
     color_data.voxel_data.assign(color_data.voxel_data.size(), -1); // 顏色先清-1
     for(int l = 0; l < size; l++) {
-        // 取得index
+        // 取得index // pos加的0.5會直接被砍掉，所以不影響index
         int i = layer_voxels.pos[l].x;
         int j = layer_voxels.pos[l].y;
         int k = layer_voxels.pos[l].z;

@@ -231,9 +231,9 @@ double SOM_c::calculateInfluence(glm::ivec3 BMU, glm::ivec3 now_point)
         d1 = length2(BMU - now_point); // 平面上直線的算法
 
         if(BMU.x < now_point.x) // 跨越邊界的算法
-            d2 = (resolution[0] + BMU.x - now_point.x) * (resolution[0] + BMU.x - now_point.x) + (BMU.y - now_point.y) * (BMU.y - now_point.y);
+            d2 = (resolution[0] - 1 + BMU.x - now_point.x) * (resolution[0] - 1 + BMU.x - now_point.x) + (BMU.y - now_point.y) * (BMU.y - now_point.y);
         else
-            d2 = (resolution[0] + now_point.x - BMU.x) * (resolution[0] + now_point.x - BMU.x) + (BMU.y - now_point.y) * (BMU.y - now_point.y);
+            d2 = (resolution[0] - 1 + now_point.x - BMU.x) * (resolution[0] - 1 + now_point.x - BMU.x) + (BMU.y - now_point.y) * (BMU.y - now_point.y);
         
         distance = (d1 < d2) ? d1 : d2;
     }
@@ -242,23 +242,23 @@ double SOM_c::calculateInfluence(glm::ivec3 BMU, glm::ivec3 now_point)
         d1 = length2(BMU - now_point); // 平面上直線的算法
 
         if(BMU.x < now_point.x) // 跨越x邊界的算法
-            d2 = (resolution[0] + BMU.x - now_point.x) * (resolution[0] + BMU.x - now_point.x) + (BMU.y - now_point.y) * (BMU.y - now_point.y);
+            d2 = (resolution[0] - 1 + BMU.x - now_point.x) * (resolution[0] - 1 + BMU.x - now_point.x) + (BMU.y - now_point.y) * (BMU.y - now_point.y);
         else
-            d2 = (resolution[0] + now_point.x - BMU.x) * (resolution[0] + now_point.x - BMU.x) + (BMU.y - now_point.y) * (BMU.y - now_point.y);
+            d2 = (resolution[0] - 1 + now_point.x - BMU.x) * (resolution[0] - 1 + now_point.x - BMU.x) + (BMU.y - now_point.y) * (BMU.y - now_point.y);
 
         if(BMU.y < now_point.y) // 跨越y邊界的算法
-            d3 = (resolution[1] + BMU.y - now_point.y) * (resolution[1] + BMU.y - now_point.y) + (BMU.x - now_point.x) * (BMU.x - now_point.x);
+            d3 = (resolution[1] - 1 + BMU.y - now_point.y) * (resolution[1] - 1 + BMU.y - now_point.y) + (BMU.x - now_point.x) * (BMU.x - now_point.x);
         else
-            d3 = (resolution[1] + now_point.y - BMU.y) * (resolution[1] + now_point.y - BMU.y) + (BMU.x - now_point.x) * (BMU.x - now_point.x);
+            d3 = (resolution[1] - 1 + now_point.y - BMU.y) * (resolution[1] - 1 + now_point.y - BMU.y) + (BMU.x - now_point.x) * (BMU.x - now_point.x);
 
         if(BMU.x < now_point.x && BMU.y < now_point.y) // 跨越x和y邊界的算法
-            d4 = (resolution[0] + BMU.x - now_point.x) * (resolution[0] + BMU.x - now_point.x) + (resolution[1] + BMU.y - now_point.y) * (resolution[1] + BMU.y - now_point.y);
+            d4 = (resolution[0] - 1 + BMU.x - now_point.x) * (resolution[0] - 1 + BMU.x - now_point.x) + (resolution[1] - 1 + BMU.y - now_point.y) * (resolution[1] - 1 + BMU.y - now_point.y);
         else if(BMU.x < now_point.x)
-            d4 = (resolution[0] + BMU.x - now_point.x) * (resolution[0] + BMU.x - now_point.x) + (resolution[1] + now_point.y - BMU.y) * (resolution[1] + now_point.y - BMU.y);
+            d4 = (resolution[0] - 1 + BMU.x - now_point.x) * (resolution[0] - 1 + BMU.x - now_point.x) + (resolution[1] - 1 + now_point.y - BMU.y) * (resolution[1] - 1 + now_point.y - BMU.y);
         else if(BMU.y < now_point.y)
-            d4 = (resolution[0] + now_point.x - BMU.x) * (resolution[0] + now_point.x - BMU.x) + (resolution[1] + BMU.y - now_point.y) * (resolution[1] + BMU.y - now_point.y);
+            d4 = (resolution[0] - 1 + now_point.x - BMU.x) * (resolution[0] - 1 + now_point.x - BMU.x) + (resolution[1] - 1 + BMU.y - now_point.y) * (resolution[1] - 1 + BMU.y - now_point.y);
         else 
-            d4 = (resolution[0] + now_point.x - BMU.x) * (resolution[0] + now_point.x - BMU.x) + (resolution[1] + now_point.y - BMU.y) * (resolution[1] + now_point.y - BMU.y);
+            d4 = (resolution[0] - 1 + now_point.x - BMU.x) * (resolution[0] - 1 + now_point.x - BMU.x) + (resolution[1] - 1 + now_point.y - BMU.y) * (resolution[1] - 1 + now_point.y - BMU.y);
     
         distance = min(min(d1, d2), min(d3, d4));  
     }
