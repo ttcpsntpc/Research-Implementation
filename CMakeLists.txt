@@ -21,6 +21,7 @@ target_sources( Practice PRIVATE
     "src/distance_field_3D.cpp"
     "src/SOM.cpp"
     "src/SOM_mapping.cpp"
+    "src/iso-surface.cpp"
 )
 
 target_include_directories( Practice PRIVATE

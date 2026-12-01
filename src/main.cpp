@@ -21,6 +21,7 @@
 #include "distance_field_3D.h"
 #include "SOM.h"
 #include "SOM_mapping.h"
+#include "iso-surface.h"
 
 #include <iostream>
 #include <string>
@@ -51,6 +52,7 @@ void engravedCarving(LayerVoxels &layer_voxels, VolumeData &carved_df_data);
 void embossedCarving(LayerVoxels &layer_voxels, VolumeData &carved_df_data);
 void dilation(VolumeData &carved_df_data, int threshold);
 void erosion(VolumeData &carved_df_data, int threshold);
+VolumeData getIsoSurfaceVolumeData(VolumeData &carved_df_data);
 void saveOpenGLScreenshot(const string& filename);
 
 // settings
@@ -87,6 +89,7 @@ vector<Vertex_c> lattice_vertices;
 vector<Vertex_c> color_model_vertices;
 vector<Vertex_c> carved_vertices;
 vector<Vertex_c> base_vertices; // for 鏤空的底層
+vector<Vertex_c> iso_surface_vertices;
 
 DistanceField3D DF;
 UIManager UI;
@@ -178,6 +181,8 @@ int main()
 
     VolumeData df_data = ReadVolumeFile("../../raw/df_data/vase_dist.inf", "../../raw/df_data/vase_df.raw", false); // 學姊的
     VolumeData carved_df_data;
+    VolumeData iso_surface_df_data;
+
     // 取得體素表面頂點
     vector<Vertex_c> voxel_vertex = getModelVertices(df_data, 0, df_data, 1, {1.0, 0.65, 0.0}, {1.0, 0.4, 0.0});
     Object_c object_model;
@@ -191,6 +196,8 @@ int main()
     object_carved_layer.CreateObject(carved_vertices, {});
     Object_c object_base_layer;
     object_base_layer.CreateObject(base_vertices, {});
+    Object_c object_iso_surface;
+    object_iso_surface.CreateObject(iso_surface_vertices, {});
     
     
     
@@ -219,13 +226,14 @@ int main()
     bool is_draw_df_voxels = false, is_draw_model_surface = false, is_draw_bounding_box = false;
     int lattice_type;
     bool is_SOM_reset = false, is_SOM_start = false;
-    bool is_draw_color_model = false, is_draw_carved_model = true, is_draw_base_layer = true;
+    bool is_draw_color_model = false, is_draw_carved_model = true, is_draw_base_layer = true, is_draw_iso_surface = false;
 
     const char *type_names[] = {"position", "texture"};
     const char *filter_names[] = {"Linear", "Nearest"};
     const char *Q_object_names[] = {"Camera", "Light", "Input BB"};
     int carved_layer = 1;
     int dilation_threshold = 3, erosion_threshold = 3;
+    float iso_value = 0.5f;
 
     // render loop
     // -----------
@@ -318,9 +326,10 @@ int main()
 
             // SOM
             ImGui::Begin("SOM");
-            if(ImGui::InputText("Image Path", image_path, sizeof(image_path), ImGuiInputTextFlags_EnterReturnsTrue)) 
-                image = getTexture(image_path, texture);
             if(ImGui::Button("Load image"))
+                image = getTexture(image_path, texture);
+            ImGui::SameLine();
+            if(ImGui::InputText("Image Path", image_path, sizeof(image_path), ImGuiInputTextFlags_EnterReturnsTrue)) 
                 image = getTexture(image_path, texture);
             // ImGui::Image((ImTextureID)(intptr_t)texture, ImVec2(256, 256)); // 可以在imgui顯示圖片
             if (ImGui::RadioButton("PLANE", &lattice_type, SQUARE)) { 
@@ -349,13 +358,12 @@ int main()
             }
             if (ImGui::Button("Run")) is_SOM_start = true; ImGui::SameLine();
             if (ImGui::Button("Stop")) is_SOM_start = false;
-
             ImGui::Text("iter: %d", SOM.iter_now);
             ImGui::Text("radius: %f", SOM.radius_now);
             ImGui::Text("learning rate: %f", SOM.learning_rate_now);
             ImGui::Checkbox("SOM mesh", &is_draw_SOM); ImGui::SameLine();
             ImGui::Checkbox("Fill", &is_SOM_filled); 
-            ImGui::NewLine();
+
             ImGui::SliderInt("Texture filter", reinterpret_cast<int*>(&tex_filter), 0, 1, filter_names[tex_filter]);
             ImGui::PopItemWidth();
             if(ImGui::Button("Two step mapping")) {
@@ -380,6 +388,8 @@ int main()
                     }
                 }   
             }
+            ImGui::Checkbox("Color model", &is_draw_color_model); 
+            ImGui::NewLine();
             if(ImGui::Button("Engraving")) {
                 for(int i = 0; i < carved_layer; i++)
                     engravedCarving(layers_voxels[i], carved_df_data);
@@ -430,10 +440,18 @@ int main()
                     }
                 }
                 object_carved_layer.RenewObject({});
-            }
-            ImGui::Checkbox("Color model", &is_draw_color_model); 
+            } ImGui::SameLine();
+            if(ImGui::Button("iso-surface")) {
+                iso_surface_df_data = getIsoSurfaceVolumeData(carved_df_data);
+
+                iso_surface_vertices = MarchingCubeMethod(carved_df_data, iso_value);
+                object_iso_surface.RenewObject(iso_surface_vertices);
+            } ImGui::SameLine();
+            ImGui::SetNextItemWidth(80.0f);
+            ImGui::InputFloat("Iso-value", &iso_value);
             ImGui::Checkbox("carved model", &is_draw_carved_model); ImGui::SameLine();
-            ImGui::Checkbox("base layer", &is_draw_base_layer); 
+            ImGui::Checkbox("base layer", &is_draw_base_layer); ImGui::SameLine();
+            ImGui::Checkbox("Iso-surface", &is_draw_iso_surface); 
             ImGui::End();
         }
 
@@ -520,6 +538,15 @@ int main()
         light_shader.setMat4("projection", projection);
         light_shader.setFloat("opacity", 1.0f);
 
+        // 畫iso-surface
+        if(is_draw_iso_surface) {
+            glBindVertexArray(object_iso_surface.VAO_);
+            model = glm::mat4(1.0f);
+            model = glm::scale(model, ratio);
+            light_shader.setMat4("model", model);
+            glDrawArrays(GL_TRIANGLES, 0, object_iso_surface.size);
+        }
+
         // 畫雕刻後的模型
         if(is_draw_carved_model) {
             glBindVertexArray(object_carved_layer.VAO_);
@@ -537,6 +564,7 @@ int main()
             light_shader.setMat4("model", model);
             glDrawArrays(GL_TRIANGLES, 0, object_base_layer.size);
         }
+
         // 畫模型表面 (距離值為0)
         if(is_draw_model_surface) {
             glBindVertexArray(object_model.VAO_);
@@ -1097,7 +1125,7 @@ void dilation(VolumeData &carved_df_data, int threshold) {
                         carved_df_data(i, j, k) = 0;
                         for(int d = 0; d < 6; d++) {
                             glm::ivec3 index = glm::ivec3(i, j, k) + offset[d]; 
-                            if(carved_df_data(index.x, index.y, index.z) != 0)
+                            if(carved_df_data(index.x, index.y, index.z) > 0)
                                 carved_df_data(index.x, index.y, index.z) == 1;
                         }
                     }
@@ -1105,6 +1133,45 @@ void dilation(VolumeData &carved_df_data, int threshold) {
             }
         }
     }
+}
+
+// 用一個新的陣列存用來計算iso-surface的模型，只有模型本身和鄰居有值
+VolumeData getIsoSurfaceVolumeData(VolumeData &carved_df_data) {
+    glm::ivec3 resolution = carved_df_data.resolution;
+    VolumeData iso_surface_df_data = carved_df_data;
+    double INF = numeric_limits<double>::max(); 
+    // weight代表 |dx| + |dy| + |dz| 後須取甚麼值
+    double new_value[4] = {0, 1, sqrt(2), sqrt(3)};
+
+    // initial 非模型距離值
+    for(auto &value : iso_surface_df_data.voxel_data) {
+        if(value > 0)
+            value = INF;
+    }
+
+    for(int k = 1; k < resolution[2] - 1; k++) { // 跳過邊界判斷，預設模型不在邊界
+        for(int j = 1; j < resolution[1] - 1; j++) {
+            for(int i = 1; i < resolution[0] - 1; i++) {
+                if(iso_surface_df_data(i, j, k) == 0) { 
+                    for(int dz = -1; dz <= 1; dz++) {
+                        for(int dy = -1; dy <= 1; dy++) {
+                            for(int dx = -1; dx <= 1; dx++) {
+                                if(dx == 0 && dy == 0 && dz == 0) continue;
+
+                                int c = dx * dx + dy * dy + dz * dz; // 相當於取絕對值後相加
+                                double &neighbor_old_value = iso_surface_df_data(i + dx, j + dy, k + dz);
+
+                                if(new_value[c] < neighbor_old_value) { // 和其他體素的關係較近時再更新距離
+                                    neighbor_old_value = new_value[c];
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return iso_surface_df_data;
 }
 
 void saveOpenGLScreenshot(const string& filename) {
