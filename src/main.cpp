@@ -52,7 +52,7 @@ void engravedCarving(LayerVoxels &layer_voxels, VolumeData &carved_df_data);
 void embossedCarving(LayerVoxels &layer_voxels, VolumeData &carved_df_data);
 void dilation(VolumeData &carved_df_data, int threshold);
 void erosion(VolumeData &carved_df_data, int threshold);
-VolumeData getIsoSurfaceVolumeData(VolumeData &carved_df_data);
+VolumeData getIsoSurfaceVolumeData(VolumeData &iso_surface_df_data, bool is_draw_base_layer, VolumeData &df_data, int carved_layer);
 void saveOpenGLScreenshot(const string& filename);
 
 // settings
@@ -377,7 +377,7 @@ int main()
                 // 儲存底層頂點
                 base_vertices = getModelVertices(df_data, carved_layer, df_data, carved_layer, {1.0, 0.2, 0.8}, {1.0, 0.2, 0.8});
                 object_base_layer.RenewObject(base_vertices);
-                // 重製carved_df_data，並把 0~layer - 2距離值的體素都設為模型，避免後續錯誤
+                // 重製carved_df_data，並把 0 ~ layer - 1 距離值的體素都設為模型，避免後續錯誤
                 carved_df_data = df_data;
                 for(int k = 0; k < df_data.resolution[2]; k++) {
                     for(int j = 0; j < df_data.resolution[1]; j++) {
@@ -442,9 +442,8 @@ int main()
                 object_carved_layer.RenewObject({});
             } ImGui::SameLine();
             if(ImGui::Button("iso-surface")) {
-                iso_surface_df_data = getIsoSurfaceVolumeData(carved_df_data);
-
-                iso_surface_vertices = MarchingCubeMethod(carved_df_data, iso_value);
+                iso_surface_df_data = getIsoSurfaceVolumeData(carved_df_data, is_draw_base_layer, df_data, carved_layer);
+                iso_surface_vertices = MarchingCubeMethod(iso_surface_df_data, iso_value);
                 object_iso_surface.RenewObject(iso_surface_vertices);
             } ImGui::SameLine();
             ImGui::SetNextItemWidth(80.0f);
@@ -1136,12 +1135,23 @@ void dilation(VolumeData &carved_df_data, int threshold) {
 }
 
 // 用一個新的陣列存用來計算iso-surface的模型，只有模型本身和鄰居有值
-VolumeData getIsoSurfaceVolumeData(VolumeData &carved_df_data) {
-    glm::ivec3 resolution = carved_df_data.resolution;
-    VolumeData iso_surface_df_data = carved_df_data;
+// 會根據is_draw_base_layer來決定要不要納入底層來算iso-surface
+VolumeData getIsoSurfaceVolumeData(VolumeData &iso_surface_df_data, bool is_draw_base_layer, VolumeData &df_data, int carved_layer) {
+    glm::ivec3 resolution = iso_surface_df_data.resolution;
     double INF = numeric_limits<double>::max(); 
     // weight代表 |dx| + |dy| + |dz| 後須取甚麼值
     double new_value[4] = {0, 1, sqrt(2), sqrt(3)};
+    
+    if(is_draw_base_layer) {
+        for(int k = 0; k < df_data.resolution[2]; k++) {
+            for(int j = 0; j < df_data.resolution[1]; j++) {
+                for(int i = 0; i < df_data.resolution[0]; i++) {
+                    if(df_data(i, j, k) == carved_layer)
+                        iso_surface_df_data(i, j, k) = 0;
+                }
+            }
+        }   
+    }
 
     // initial 非模型距離值
     for(auto &value : iso_surface_df_data.voxel_data) {
