@@ -80,14 +80,13 @@ vector<Vertex_c> MarchingCubeMethod(VolumeData &df_data, float isoValue) {
                     glm::vec3 v0 = vertices_pos[edge_vertices[triangle_vertices_list[t]][0]];
                     glm::vec3 v1 = vertices_pos[edge_vertices[triangle_vertices_list[t]][1]];
                     glm::vec3 d = v1 - v0; // 連成邊的兩個點一定只在某一維index差一
-                    float diff = abs(df_data((int)v1.x, (int)v1.y, (int)v1.z)) - abs(df_data((int)v0.x, (int)v0.y, (int)v0.z));
-                    if(d.x != 0) {
+                    float diff = vertices_value[edge_vertices[triangle_vertices_list[t]][1]] - vertices_value[edge_vertices[triangle_vertices_list[t]][0]];
+                    if(d.x != 0) 
                         gradient.x = diff / d.x;
-                    } else if(d.y != 0) {
+                    else if(d.y != 0) 
                         gradient.y = diff / d.y;
-                    } else if(d.z != 0) {
+                    else if(d.z != 0) 
                         gradient.z = diff / d.z;
-                    }
 
                     p[p_index++] = inter_pos[triangle_vertices_list[t]];
                     
