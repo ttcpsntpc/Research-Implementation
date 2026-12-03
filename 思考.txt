@@ -35,6 +35,11 @@ Q: 算表面的函式目前是對整個空間計算，之後要區分陰刻陽�
 2. df_carved將 0~layer-2 的voxels做雕刻並設為模型
 	df_carved_background將 layer-1 那層的voxels設為模型，原本為模型的則變空氣
 
+# iso-surface
+三角片法向量是先外積算出後跟梯度比，使得法向量永遠朝外
+梯度算法: 初始化為0，利用三角片的三個頂點所碰到的邊來決定梯度對應的分量
+	ex: 和x軸平行的邊有交點 -> 計算差分後修改梯度的x分量
+
 
 # 筆記
 * c++和c差在 mt比srand還要亂跟長 有random device做為一個好的隨機起點 有distribution做公平分配

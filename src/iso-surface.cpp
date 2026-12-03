@@ -71,32 +71,52 @@ vector<Vertex_c> MarchingCubeMethod(VolumeData &df_data, float isoValue) {
                 int *triangle_vertices_list = cell::triangleTable[index]; 
                 glm::vec3 p[3];
                 int p_index = 0;
+                glm::vec3 gradient(0.0f);
 
                 for(int t = 0; t < 16; t++) {
                     if(triangle_vertices_list[t] == -1) break;
                     
+                    // 計算三角片三個點形成的 gradient (前微法)
+                    glm::vec3 v0 = vertices_pos[edge_vertices[triangle_vertices_list[t]][0]];
+                    glm::vec3 v1 = vertices_pos[edge_vertices[triangle_vertices_list[t]][1]];
+                    glm::vec3 d = v1 - v0; // 連成邊的兩個點一定只在某一維index差一
+                    float diff = abs(df_data((int)v1.x, (int)v1.y, (int)v1.z)) - abs(df_data((int)v0.x, (int)v0.y, (int)v0.z));
+                    if(d.x != 0) {
+                        gradient.x = diff / d.x;
+                    } else if(d.y != 0) {
+                        gradient.y = diff / d.y;
+                    } else if(d.z != 0) {
+                        gradient.z = diff / d.z;
+                    }
+
                     p[p_index++] = inter_pos[triangle_vertices_list[t]];
                     
                     if(p_index == 3) {
-                        p_index = 0;
-
-                        glm::vec3 v1 = -p[1] + p[0]; // 向量 V1 = p0 - p1
+                        glm::vec3 v1 = p[1] - p[0]; // 向量 V1 = p1 - p0
                         glm::vec3 v2 = p[2] - p[0]; // 向量 V2 = p2 - p0
                         
                         // corss product (V1 x V2)
-                        float nx = v1[1]*v2[2] - v1[2]*v2[1];
-                        float ny = v1[2]*v2[0] - v1[0]*v2[2];
-                        float nz = v1[0]*v2[1] - v1[1]*v2[0];
+                        glm::vec3 n = glm::cross(v1, v2);
+                        // float nx = v1[1]*v2[2] - v1[2]*v2[1];
+                        // float ny = v1[2]*v2[0] - v1[0]*v2[2];
+                        // float nz = v1[0]*v2[1] - v1[1]*v2[0];
                         
                         // normalize
-                        float length = std::sqrt(nx*nx + ny*ny + nz*nz);
-                        if (length > 0.00001f) {
-                            nx /= length; ny /= length; nz /= length;
+                        float length = glm::length(n);
+                        if (length > 0.00001f && length != 1.0f) {
+                            n /= length;
                         }
                         
-                        vertices.push_back(Vertex_c{{p[0][0], p[0][1], p[0][2]}, {1.0f, 0.5f, 0.0f}, {}, {nx, ny, nz}});
-                        vertices.push_back(Vertex_c{{p[1][0], p[1][1], p[1][2]}, {1.0f, 0.5f, 0.0f}, {}, {nx, ny, nz}});
-                        vertices.push_back(Vertex_c{{p[2][0], p[2][1], p[2][2]}, {1.0f, 0.5f, 0.0f}, {}, {nx, ny, nz}});
+                        // 讓normal永遠朝外面 (梯度大的方向)
+                        if(glm::dot(n, gradient) < 0)
+                            n = -n;
+
+                        vertices.push_back(Vertex_c{{p[0][0], p[0][1], p[0][2]}, {1.0f, 0.5f, 0.0f}, {}, {n.x, n.y, n.z}});
+                        vertices.push_back(Vertex_c{{p[1][0], p[1][1], p[1][2]}, {1.0f, 0.5f, 0.0f}, {}, {n.x, n.y, n.z}});
+                        vertices.push_back(Vertex_c{{p[2][0], p[2][1], p[2][2]}, {1.0f, 0.5f, 0.0f}, {}, {n.x, n.y, n.z}});
+                        
+                        p_index = 0;
+                        gradient = glm::vec3(0.0f);
                     }
                 }
 
