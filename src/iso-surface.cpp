@@ -4,7 +4,7 @@
 #include <chrono>
 using namespace chrono;
 
-vector<Vertex_c> MarchingCubeMethod(VolumeData &df_data, float isoValue) {
+vector<Vertex_c> MarchingCubeMethod(VolumeData &df_data, float isoValue, glm::vec3 color) {
     auto start = steady_clock::now();
     
     vector<Vertex_c> vertices;
@@ -110,9 +110,9 @@ vector<Vertex_c> MarchingCubeMethod(VolumeData &df_data, float isoValue) {
                         if(glm::dot(n, gradient) < 0)
                             n = -n;
 
-                        vertices.push_back(Vertex_c{{p[0][0], p[0][1], p[0][2]}, {1.0f, 0.5f, 0.0f}, {}, {n.x, n.y, n.z}});
-                        vertices.push_back(Vertex_c{{p[1][0], p[1][1], p[1][2]}, {1.0f, 0.5f, 0.0f}, {}, {n.x, n.y, n.z}});
-                        vertices.push_back(Vertex_c{{p[2][0], p[2][1], p[2][2]}, {1.0f, 0.5f, 0.0f}, {}, {n.x, n.y, n.z}});
+                        vertices.push_back(Vertex_c{{p[0][0], p[0][1], p[0][2]}, {color.r, color.g, color.b}, {}, {n.x, n.y, n.z}});
+                        vertices.push_back(Vertex_c{{p[1][0], p[1][1], p[1][2]}, {color.r, color.g, color.b}, {}, {n.x, n.y, n.z}});
+                        vertices.push_back(Vertex_c{{p[2][0], p[2][1], p[2][2]}, {color.r, color.g, color.b}, {}, {n.x, n.y, n.z}});
                         
                         p_index = 0;
                         gradient = glm::vec3(0.0f);

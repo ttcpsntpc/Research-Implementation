@@ -52,7 +52,8 @@ void engravedCarving(LayerVoxels &layer_voxels, VolumeData &carved_df_data);
 void embossedCarving(LayerVoxels &layer_voxels, VolumeData &carved_df_data);
 void dilation(VolumeData &carved_df_data, int threshold);
 void erosion(VolumeData &carved_df_data, int threshold);
-VolumeData getIsoSurfaceVolumeData(VolumeData &iso_surface_df_data, bool is_draw_base_layer, VolumeData &df_data, int carved_layer);
+VolumeData getNeighborModifiedVolumeData(VolumeData &carved_df_data, bool is_draw_base_layer, VolumeData &df_data, int carved_layer);
+void laplacianSmoothing(VolumeData &df_data, int times);
 void saveOpenGLScreenshot(const string& filename);
 
 // settings
@@ -226,7 +227,7 @@ int main()
     bool is_draw_df_voxels = false, is_draw_model_surface = false, is_draw_bounding_box = false;
     int lattice_type;
     bool is_SOM_reset = false, is_SOM_start = false;
-    bool is_draw_color_model = false, is_draw_carved_model = true, is_draw_base_layer = true, is_draw_iso_surface = false;
+    bool is_draw_color_model = false, is_draw_carved_model = true, is_draw_base_layer = true, is_draw_iso_surface = false, is_doing_smoothing = false;
 
     const char *type_names[] = {"position", "texture"};
     const char *filter_names[] = {"Linear", "Nearest"};
@@ -234,6 +235,7 @@ int main()
     int carved_layer = 1;
     int dilation_threshold = 3, erosion_threshold = 3;
     float iso_value = 0.5f;
+    int smoothing_times = 2;
 
     // render loop
     // -----------
@@ -388,8 +390,8 @@ int main()
                     }
                 }   
             }
-            ImGui::Checkbox("Color model", &is_draw_color_model); 
-            ImGui::NewLine();
+            ImGui::Checkbox("Color model", &is_draw_color_model); ImGui::NewLine();
+            
             if(ImGui::Button("Engraving")) {
                 for(int i = 0; i < carved_layer; i++)
                     engravedCarving(layers_voxels[i], carved_df_data);
@@ -440,17 +442,26 @@ int main()
                     }
                 }
                 object_carved_layer.RenewObject({});
-            } ImGui::SameLine();
-            if(ImGui::Button("iso-surface")) {
-                iso_surface_df_data = getIsoSurfaceVolumeData(carved_df_data, is_draw_base_layer, df_data, carved_layer);
-                iso_surface_vertices = MarchingCubeMethod(iso_surface_df_data, iso_value);
+            }
+            ImGui::Checkbox("Carved model", &is_draw_carved_model); ImGui::SameLine();
+            ImGui::Checkbox("Base layer", &is_draw_base_layer); ImGui::NewLine();
+
+            if(ImGui::Button("Iso-surface##1")) {
+                iso_surface_df_data = getNeighborModifiedVolumeData(carved_df_data, is_draw_base_layer, df_data, carved_layer);
+                if(is_doing_smoothing)
+                    laplacianSmoothing(iso_surface_df_data, smoothing_times);
+                iso_surface_vertices = MarchingCubeMethod(iso_surface_df_data, iso_value, glm::vec3(1.0f, 0.5f, 0.0f));
                 object_iso_surface.RenewObject(iso_surface_vertices);
             } ImGui::SameLine();
             ImGui::SetNextItemWidth(80.0f);
-            ImGui::InputFloat("Iso-value", &iso_value);
-            ImGui::Checkbox("carved model", &is_draw_carved_model); ImGui::SameLine();
-            ImGui::Checkbox("base layer", &is_draw_base_layer); ImGui::SameLine();
-            ImGui::Checkbox("Iso-surface", &is_draw_iso_surface); 
+            ImGui::InputFloat("Iso-value", &iso_value); ImGui::SameLine();
+            ImGui::Checkbox("Smoothing", &is_doing_smoothing);
+            if(is_doing_smoothing) {
+                ImGui::SameLine();
+                ImGui::SetNextItemWidth(80.0f);
+                ImGui::InputInt("times", &smoothing_times);
+            }
+            ImGui::Checkbox("Iso-surface##2", &is_draw_iso_surface); 
             ImGui::End();
         }
 
@@ -1134,13 +1145,12 @@ void dilation(VolumeData &carved_df_data, int threshold) {
     }
 }
 
-// 用一個新的陣列存用來計算iso-surface的模型，只有模型本身和鄰居有值
+// 複製carved_df_data來作為計算iso-surface的距離場，並將模型鄰居距離值做適當修改
 // 會根據is_draw_base_layer來決定要不要納入底層來算iso-surface
-VolumeData getIsoSurfaceVolumeData(VolumeData &iso_surface_df_data, bool is_draw_base_layer, VolumeData &df_data, int carved_layer) {
-    glm::ivec3 resolution = iso_surface_df_data.resolution;
-    double INF = numeric_limits<double>::max(); 
-    // weight代表 |dx| + |dy| + |dz| 後須取甚麼值
-    double new_value[4] = {0, 1, sqrt(2), sqrt(3)};
+VolumeData getNeighborModifiedVolumeData(VolumeData &carved_df_data, bool is_draw_base_layer, VolumeData &df_data, int carved_layer) {
+    VolumeData iso_surface_df_data = carved_df_data;
+    glm::ivec3 resolution = carved_df_data.resolution;
+    double new_value[4] = {0, 1, sqrt(2), sqrt(3)}; // 代表 |dx| + |dy| + |dz| 後須取甚麼值
     
     if(is_draw_base_layer) {
         for(int k = 0; k < df_data.resolution[2]; k++) {
@@ -1153,12 +1163,13 @@ VolumeData getIsoSurfaceVolumeData(VolumeData &iso_surface_df_data, bool is_draw
         }   
     }
 
-    // initial 非模型距離值
+    // 負值轉正值
     for(auto &value : iso_surface_df_data.voxel_data) {
-        if(value > 0)
-            value = INF;
+        if(value < 0)
+            value = -value;
     }
 
+    // 超酷作法
     for(int k = 1; k < resolution[2] - 1; k++) { // 跳過邊界判斷，預設模型不在邊界
         for(int j = 1; j < resolution[1] - 1; j++) {
             for(int i = 1; i < resolution[0] - 1; i++) {
@@ -1182,6 +1193,44 @@ VolumeData getIsoSurfaceVolumeData(VolumeData &iso_surface_df_data, bool is_draw
         }
     }
     return iso_surface_df_data;
+}
+
+// 對距離場平滑化k次
+void laplacianSmoothing(VolumeData &df_data, int times) {
+    auto start = steady_clock::now();
+    VolumeData temp_data = df_data;
+    glm::ivec3 resolution = df_data.resolution;
+    glm::ivec3 offset[6] = {{-1, 0, 0}, {1, 0, 0}, {0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}};
+
+    int k = times;
+    // 對df_data做smoothing並存在temp_data
+    while(k--) {
+        for(int k = 0; k < resolution[2]; k++) {
+            for(int j = 0; j < resolution[1]; j++) {
+                for(int i = 0; i < resolution[0]; i++) {
+                    if(df_data(i, j, k) == 0) continue;
+                    
+                    double sum = 0;
+                    int n = 0;
+                    for(int d = 0; d < 6; d++) {
+                        glm::ivec3 index = glm::ivec3(i, j, k) + offset[d]; 
+                        if(index.x < 0 || index.y < 0 || index.z < 0 || 
+                            index.x > resolution[0] - 1 || index.y > resolution[1] - 1 || index.z > resolution[2] - 1)
+                            continue;
+                        
+                        sum += df_data(index.x, index.y, index.z);
+                        n++;
+                    }
+                    temp_data(i, j, k) = sum / n;
+                }
+            }
+        }
+        // 平滑後距離場覆蓋回df_data
+        df_data = temp_data;
+    }
+    auto end = steady_clock::now();
+    auto diff = duration<double>(end - start);
+    cout<<"Laplacian smoothing "<<times<<" times: "<<diff.count()<<" s\n"<<endl;
 }
 
 void saveOpenGLScreenshot(const string& filename) {

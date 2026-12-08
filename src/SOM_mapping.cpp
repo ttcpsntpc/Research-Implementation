@@ -73,12 +73,12 @@ bool inTriangle(glm::vec3 a, glm::vec3 b, glm::vec3 o, glm::vec3 projp) {
 // 投影點在三角形外面就投影到邊上
 glm::vec3 outerProjp(glm::vec3 a, glm::vec3 b, glm::vec3 o, glm::vec3 projp) {
     glm::vec3 projp_on_a, projp_on_b;
-    double dist_a, dist_b;
+    float dist_a, dist_b;
     glm::vec3 oprojp = projp - o;
 
     // assume在oa外
     glm::vec3 oa = a - o;
-    double length2 = oa.x * oa.x + oa.y * oa.y;
+    float length2 = oa.x * oa.x + oa.y * oa.y;
     float r = glm::dot(oa, oprojp) / length2;
     if(r > 1.0f)
         projp_on_a = a;
@@ -259,7 +259,7 @@ bool isNodeIndexValid(SomData som_data, glm::ivec3 &A, glm::vec3 &offset) {
 // 在BMU鄰近三角片中找與input最短距離的投影點的texcoord
 glm::vec2 SOMMapping(glm::vec3 voxel, SomData &som_data) {
     glm::ivec3 BMU = findPosBMU(som_data, voxel);
-    double min_distance = numeric_limits<double>::max();
+    float min_distance = numeric_limits<float>::max();
     glm::vec2 texcoord;
     for(int i = 0; i < 4; i++) {
         glm::vec3 A_tex_offset = {}, B_tex_offset = {}; // 對邊界index取得的texcoord做修正
@@ -276,7 +276,8 @@ glm::vec2 SOMMapping(glm::vec3 voxel, SomData &som_data) {
         // 得到投影點
         glm::vec3 projp = getTriangleProjectionPoint(a, b, o, voxel, som_data);
 
-        double distance = (projp.x - voxel.x) * (projp.x - voxel.x) + (projp.y - voxel.y) * (projp.y - voxel.y) + (projp.z - voxel.z) * (projp.z - voxel.z);
+        glm::vec3 diff = projp - voxel;
+        float distance = glm::dot(diff, diff);
         if(distance >= min_distance) // 比現在最小距離值大代表不採用這個三角形的投影點
             continue;
         min_distance = distance;
@@ -304,11 +305,16 @@ void twoStepMapping(LayerVoxels &layer_voxels, SomData &som_data, vector<vector<
         size_filter = MAGNIFICATION;
     else 
         size_filter = MINIFICATION;
-        
+    duration<double> diff1 = duration<double>(0), diff2 = duration<double>(0);
     for(int i = 0; i < size; i++) {
+        auto s1 = steady_clock::now();
         // SOM mapping
         glm::vec3 voxel_pos = layer_voxels.pos[i];
-        glm::vec2 texcoord = SOMMapping(voxel_pos + glm::vec3{0.5f, 0.5f, 0.5f}, som_data); // 體素中心點映射後的texcoord
+        glm::vec2 texcoord = SOMMapping(voxel_pos, som_data); // 體素中心點映射後的texcoord
+        auto e1 = steady_clock::now();
+        diff1 += duration<double>(e1 - s1);
+
+        auto s2 = steady_clock::now();
         // texture mapping
         if(tex_filter == NEAREST) { 
             glm::ivec2 texel_index = (texcoord * glm::vec2(width - 1, height - 1) + 0.5f); // 四捨五入 + 轉型
@@ -368,6 +374,8 @@ void twoStepMapping(LayerVoxels &layer_voxels, SomData &som_data, vector<vector<
                 layer_voxels.color[i] = color;
             }
         }
+        auto e2 = steady_clock::now();
+        diff2 += duration<double>(e2 - s2);
     }
     cout<<"texture filter: ";
     if(size_filter == MAGNIFICATION)
@@ -376,5 +384,7 @@ void twoStepMapping(LayerVoxels &layer_voxels, SomData &som_data, vector<vector<
         cout<<"MINIFICATION"<<endl;
     auto end = steady_clock::now();
     auto diff = duration<double>(end - start);
+    cout<<"stage1: "<<diff1.count()<<" s"<<endl;
+    cout<<"stage2: "<<diff2.count()<<" s"<<endl;
     cout<<"兩階段映射時間: "<<diff.count()<<" s\n"<<endl;
 }

@@ -24,7 +24,7 @@ using namespace std;
         (1)幫三維cell存他的min/max，先看iso-value有沒有在min/max之間決定要不要做marching cube method
         (2)將min跟max-min存成一個二維空間，在min+max>=iso-value跟min<iso-value的cell才要畫
 */
-vector<Vertex_c> MarchingCubeMethod(VolumeData &df_data, float isoValue);
+vector<Vertex_c> MarchingCubeMethod(VolumeData &df_data, float isoValue, glm::vec3 color);
 
 namespace cell
 {
