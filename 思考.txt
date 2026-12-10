@@ -1,39 +1,43 @@
-??? 疑問
-Q: lattice = cube 在訓練texture是只訓練一個面然後複製六次嗎
-A: 好像是，先做看看
-???
+# 讀模型距離場資料
 
-??? 討論
-Q: 算表面的函式目前是對整個空間計算，之後要區分陰刻陽刻
-???
-
-# 讀進df data (保留)
 # 選取雕刻層和雕刻範圍
-範圍可經過平移、旋轉、縮放、shearing
-選完範圍後將範圍內的表面納入input vector
+範圍可經過平移、縮放 (***旋轉、shearing)
+選完範圍後將範圍內的表面體素納入input vector
 # SOM
 1. initial texcoord and SOM position by range of input data
-2. 可選lattice，跳出網格選取5個anchor points (預設六面體，貼圖不扭曲)
+2. 可選訓練項目和不同lattice (***跳出網格選取anchor points)
 	選取後做一次initialization
 3. training: (position and texcoord one by one)
-	initialization
 	repeat
-		get input
+		random pick an input
 		find BMU
-		updata BMU and its neighbors
-		update radius and lr
+		updata BMU and its neighbors (changed by the lattice)
+		update radius and lr (***lr decay function可以考慮修改)
 	done
-	*錨定點算法: (1) 每次找鄰居都跳過 (2) 鄰居照算，BMU為錨定點和訓練完後重製該錨定點
-				目前應該選1比較不用想那麼多
+	*錨定點算法: (1) 每次找鄰居都跳過：遍歷鄰居時都要看是否為錨定點
+				(2) 鄰居照算，BMU為錨定點和訓練完後重製該錨定點：因為每次訓練都會重製錨定點，所以中間被修改到也沒關係
 
-# texture mapping
-用gradient傳遞顏色值
+# two step mapping
+目前是對雕刻層的每一層做
+1. voxel to lattice
+	根據voxel找BMU
+	映射到BMU跟鄰居圍成的三角片們並找出映射點位置
+	採用和voxel距離最短的映射點並內插出texcoord
+2. texcoord to texel
+	texture mapping
+***改成只對表面那層做mapping，剩下用gradient傳遞顏色值到內部
 
 # carving
-拿到擷取區域的模型表面顏色後做雕刻 -> 要畫出顏色的話特別用一個三維陣列紀錄顏色，畫出時根據顏色存到頂點陣列中
-1. copy df_data to df_carved and df_carved_background
-2. df_carved將 0~layer-2 的voxels做雕刻並設為模型
-	df_carved_background將 layer-1 那層的voxels設為模型，原本為模型的則變空氣
+拿到擷取區域的模型表面顏色後做雕刻 -> 畫出顏色值的話就是利用input vector存好的顏色值當作輸出
+1. copy df_data to carved_df_data
+2. carved_df_data 0~layer-1 的voxels做雕刻並設為模型
+
+# morphological operation
+目前只有距離值>0的體素會被修改
+
+# smoothing
+1. 根據體素和表面之點線面關係對距離值做修改
+2. Laplacian smoothing: 雕刻後的體素距離值會錯，目前平滑時仍直接照算
 
 # iso-surface
 三角片法向量是先外積算出後跟梯度比，使得法向量永遠朝外
@@ -44,6 +48,6 @@ Q: 算表面的函式目前是對整個空間計算，之後要區分陰刻陽�
 # 筆記
 * c++和c差在 mt比srand還要亂跟長 有random device做為一個好的隨機起點 有distribution做公平分配
 
-flow chart: 體素化->距離場計算->SOM訓練->兩階段紋理映射->雕刻->型態學運算和平滑化->產生三角片
+flow chart: 體素化->距離場計算->SOM訓練->兩階段紋理映射->雕刻->型態學運算->平滑化->產生三角片
 
 
