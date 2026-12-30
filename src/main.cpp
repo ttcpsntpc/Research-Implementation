@@ -97,6 +97,7 @@ DistanceField3D DF;
 UIManager UI;
 SOM_c SOM;
 vector<LayerVoxels> layers_voxels;
+VolumeVec3Data gradient_data;
 double carving_threshold = 0.7;
 char screenshot_name[128] = "../../screenshot/test.png";
 bool is_draw_imgui = true;
@@ -1253,6 +1254,26 @@ void laplacianSmoothing(VolumeData &df_data, int times) {
     auto end = steady_clock::now();
     auto diff = duration<double>(end - start);
     cout<<"Laplacian smoothing "<<times<<" times: "<<diff.count()<<" s\n"<<endl;
+}
+
+VolumeVec3Data calculateGradient(VolumeData df_data) {
+    VolumeVec3Data gradient_data;
+    glm::ivec3 resolution = df_data.resolution;
+    gradient_data.resolution = resolution;
+
+    for(int k = 1; k < resolution[2] - 1; k++) { // 跳過邊界判斷，預設模型不在邊界
+        for(int j = 1; j < resolution[1] - 1; j++) {
+            for(int i = 1; i < resolution[0] - 1; i++) {
+                glm::vec3 gradient;
+                gradient[0] = (df_data(i + 1, j, k) - df_data(i - 1, j, k)) / 2.0;
+                gradient[1] = (df_data(i, j + 1, k) - df_data(i, j - 1, k)) / 2.0;
+                gradient[2] = (df_data(i, j, k + 1) - df_data(i, j, k - 1)) / 2.0;
+                gradient_data(i, j, k) = gradient;
+            }
+        }
+    }
+
+    return gradient_data;
 }
 
 void saveOpenGLScreenshot(const string& filename) {

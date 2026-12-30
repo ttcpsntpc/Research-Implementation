@@ -37,6 +37,19 @@ struct VecData {
         return data[idx(i, j)];
     }
 };
+struct VolumeVec3Data {
+    glm::ivec3 resolution; // [width, height, depth]
+
+    vector<glm::vec3> voxel_data; // 真正存放體素資料
+
+    int idx(int i, int j, int k) const {
+        return k * resolution[0] * resolution[1] + j * resolution[0] + i;
+    }
+    
+    inline glm::vec3& operator()(int i, int j, int k) {
+        return voxel_data[idx(i, j, k)];
+    }
+};
 
 // 用regular grid存放scalar (intensity) 的voxel
 struct VolumeData { 
